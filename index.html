@@ -108,12 +108,20 @@ function nav(){document.querySelectorAll("#nav button").forEach(b=>b.classList.t
 function openSection(tab){currentTab=tab;nav();render()}
 $("backHome").addEventListener("click",()=>openSection("home"));
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;openSection(b.dataset.tab)});
+
 function render(){
  const c=$("content");
+
  $("nav").classList.toggle("hidden",currentTab==="home");
  $("sectionNav").classList.toggle("hidden",currentTab==="home");
+
  if(currentTab==="home"){
-  c.innerHTML=`<div class="home-hero"><div class="brand">CAFÉ LULÚ</div><p>Panel de administración</p><h2>¿Qué querés hacer hoy?</h2></div>
+  c.innerHTML=`
+  <div class="home-hero">
+   <div class="brand">CAFÉ LULÚ</div>
+   <p>Panel de administración</p>
+   <h2>¿Qué querés hacer hoy?</h2>
+  </div>
   <div class="home-grid">
    <button class="home-card" data-open="new"><span class="ico">▤</span><strong>Nuevo pedido</strong><span>Cargar pedidos manualmente.</span></button>
    <button class="home-card" data-open="prep"><span class="ico">♨</span><strong>Por preparar</strong><span>Pedidos recibidos por QR.</span></button>
@@ -123,28 +131,61 @@ function render(){
    <button class="home-card" data-open="products"><span class="ico">⬡</span><strong>Productos</strong><span>Precios, categorías y stock.</span></button>
    <button class="home-card" data-open="tables"><span class="ico">▱</span><strong>Mesas</strong><span>Mesas libres y ocupadas.</span></button>
   </div>`;
-  c.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openSection(b.dataset.open));
+
+  c.querySelectorAll("[data-open]").forEach(b=>{
+   b.addEventListener("click",()=>{
+    openSection(b.dataset.open);
+   });
+  });
   return;
  }
- const titles={new:"Nuevo pedido",prep:"Por preparar",history:"Historial",cash:"Caja",stats:"Estadísticas",products:"Productos",tables:"Mesas"};
+
+ const titles={
+  new:"Nuevo pedido",
+  prep:"Por preparar",
+  history:"Historial",
+  cash:"Caja",
+  stats:"Estadísticas",
+  products:"Productos",
+  tables:"Mesas"
+ };
+
  $("sectionTitle").textContent=titles[currentTab]||"Café Lulú";
-if(currentTab==="new"){
- try{renderNew(c)}catch(e){c.innerHTML='<div class="panel">Error en Nuevo pedido: '+esc(e.message)+'</div>'}
-}
-if(currentTab==="prep"){
- try{renderPrep(c)}catch(e){c.innerHTML='<div class="panel">Error en Por preparar: '+esc(e.message)+'</div>'}
-}
-if(currentTab==="history"){
- try{renderHistory(c)}catch(e){c.innerHTML='<div class="panel">Error en Historial: '+esc(e.message)+'</div>'}
-}
-if(currentTab==="cash"){
- try{renderCash(c)}catch(e){c.innerHTML='<div class="panel">Error en Caja: '+esc(e.message)+'</div>'}
-}
-if(currentTab==="products"){
- try{renderProducts(c)}catch(e){c.innerHTML='<div class="panel">Error en Productos: '+esc(e.message)+'</div>'}
-}
- if(currentTab==="tables")renderTables(c);
- if(currentTab==="stats")renderStats(c);
+
+ try{
+  switch(currentTab){
+   case "new":
+    renderNew(c);
+    break;
+   case "prep":
+    renderPrep(c);
+    break;
+   case "history":
+    renderHistory(c);
+    break;
+   case "cash":
+    renderCash(c);
+    break;
+   case "products":
+    renderProducts(c);
+    break;
+   case "tables":
+    renderTables(c);
+    break;
+   case "stats":
+    renderStats(c);
+    break;
+   default:
+    c.innerHTML='<div class="panel">Sección no encontrada.</div>';
+  }
+ }catch(e){
+  c.innerHTML=`
+   <div class="panel">
+    <h2>No se pudo abrir esta sección</h2>
+    <p>${esc(e.message||"Error desconocido")}</p>
+   </div>`;
+  console.error("Error al abrir sección:",currentTab,e);
+ }
 }
 
 async function getItems(orderId){

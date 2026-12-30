@@ -136,6 +136,465 @@ function render(){
  if(currentTab==="tables")renderTables(c);
  if(currentTab==="stats")renderStats(c);
 }
+
+async function getItems(orderId){
+ const {data,error}=await db.from("order_items")
+  .select("*").eq("order_id",orderId);
+ if(error) throw error;
+ return data||[];
+}
+
+// 1. NUEVO PEDIDO
+function renderNew(c){
+ cart=[];
+ c.innerHTML=`
+ <div class="panel">
+  <h2>Nuevo pedido</h2>
+  <label>Tipo de pedido</label>
+  <select id="orderType">
+   <option value="local">Para comer acá</option>
+   <option value="takeaway">Para llevar</option>
+  </select>
+  <div id="tableWrap">
+   <label>Elegir mesa</label>
+   <select id="orderTable">
+    <option value="">Seleccionar mesa</option>
+    ${tables.filter(t=>!t.is_occupied).map(t=>
+     `<option value="${t.id}">Mesa ${t.table_number}</option>`
+    ).join("")}
+   </select>
+  </div>
+  <label>Buscar producto</label>
+  <input id="productSearch" placeholder="Buscar producto...">
+  <div id="productChoices" class="products"></div>
+ </div>
+ <div class="panel">
+  <h2>Resumen del pedido</h2>
+  <div id="cartItems">Todavía no agregaste productos.</div>
+  <h3 id="cartTotal">Total: $0</h3>
+  <label>Medio de pago</label>
+  <select id="payment">
+   <option value="cash">Efectivo</option>
+   <option value="mercadopago">Mercado Pago</option>
+  </select>
+  <button id="saveOrder" style="width:100%">Confirmar pedido</button>
+  <div id="orderMsg" class="msg"></div>
+ </div>`;
+
+ const drawProducts=()=>{
+  const q=$("productSearch").value.toLowerCase();
+  const available=products.filter(p=>
+   p.is_available && Number(p.stock_quantity)>0 &&
+   (p.name+" "+p.category).toLowerCase().includes(q)
+  );
+  $("productChoices").innerHTML=available.map(p=>`
+   <button class="product" data-add="${p.id}">
+    <strong>${esc(p.name)}</strong>
+    ${esc(p.category)}<br>${money(p.price)}
+    <br><span class="small">Stock: ${p.stock_quantity}</span>
+   </button>
+  `).join("")||"No hay productos disponibles.";
+
+  $("productChoices").querySelectorAll("[data-add]").forEach(b=>{
+   b.onclick=()=>{
+    const p=products.find(x=>x.id===Number(b.dataset.add));
+    const line=cart.find(x=>x.id===p.id);
+    if(line){
+     if(line.qty>=Number(p.stock_quantity)){
+      alert("No hay más stock disponible.");return;
+     }
+     line.qty++;
+    }else{
+     cart.push({id:p.id,name:p.name,price:Number(p.price),
+      qty:1,stock:Number(p.stock_quantity)});
+    }
+    drawCart();
+   };
+  });
+ };
+
+ const drawCart=()=>{
+  $("cartItems").innerHTML=cart.map(x=>`
+   <div class="item">
+    <strong>${esc(x.name)}</strong> × ${x.qty}
+    <div class="row">
+     <span>${money(x.price*x.qty)}</span>
+     <button class="secondary" data-minus="${x.id}">−</button>
+     <button class="secondary" data-plus="${x.id}">+</button>
+     <button class="danger" data-remove="${x.id}">Quitar</button>
+    </div>
+   </div>
+  `).join("")||"Todavía no agregaste productos.";
+
+  $("cartTotal").textContent="Total: "+money(
+   cart.reduce((s,x)=>s+x.price*x.qty,0)
+  );
+
+  $("cartItems").querySelectorAll("[data-minus]").forEach(b=>{
+   b.onclick=()=>{
+    const x=cart.find(z=>z.id===Number(b.dataset.minus));
+    x.qty--;
+    if(x.qty<=0)cart=cart.filter(z=>z.id!==x.id);
+    drawCart();
+   };
+  });
+  $("cartItems").querySelectorAll("[data-plus]").forEach(b=>{
+   b.onclick=()=>{
+    const x=cart.find(z=>z.id===Number(b.dataset.plus));
+    if(x.qty<x.stock)x.qty++;
+    else alert("Stock insuficiente.");
+    drawCart();
+   };
+  });
+  $("cartItems").querySelectorAll("[data-remove]").forEach(b=>{
+   b.onclick=()=>{
+    cart=cart.filter(z=>z.id!==Number(b.dataset.remove));
+    drawCart();
+   };
+  });
+ };
+
+ $("orderType").onchange=()=>{
+  $("tableWrap").classList.toggle("hidden",
+   $("orderType").value!=="local");
+ };
+ $("productSearch").oninput=drawProducts;
+ drawProducts();
+ drawCart();
+
+ $("saveOrder").onclick=async()=>{
+  if(!cart.length){
+   $("orderMsg").textContent="Agregá al menos un producto.";return;
+  }
+  const type=$("orderType").value;
+  const tableId=type==="local"?Number($("orderTable").value):null;
+  if(type==="local"&&!tableId){
+   $("orderMsg").textContent="Elegí una mesa.";return;
+  }
+  const total=cart.reduce((s,x)=>s+x.price*x.qty,0);
+  const payment=$("payment").value;
+  const btn=$("saveOrder");
+  btn.disabled=true;
+  $("orderMsg").textContent="Guardando pedido...";
+
+  try{
+   const {data:order,error}=await db.from("orders").insert({
+    source:"barra",
+    order_type:type,
+    table_id:tableId,
+    status:"ready",
+    payment_method:payment,
+    payment_status:"paid",
+    total:total
+   }).select().single();
+
+   if(error)throw error;
+
+   const items=cart.map(x=>({
+    order_id:order.id,
+    product_id:x.id,
+    product_name:x.name,
+    quantity:x.qty,
+    unit_price:x.price,
+    subtotal:x.price*x.qty
+   }));
+
+   const {error:itemError}=await db.from("order_items").insert(items);
+   if(itemError)throw itemError;
+
+   for(const x of cart){
+    const p=products.find(z=>z.id===x.id);
+    const {error:stockError}=await db.from("products")
+     .update({stock_quantity:Number(p.stock_quantity)-x.qty})
+     .eq("id",x.id);
+    if(stockError)throw stockError;
+   }
+
+   if(tableId){
+    const {error:tableError}=await db.from("cafe_tables")
+     .update({is_occupied:true}).eq("id",tableId);
+    if(tableError)throw tableError;
+   }
+
+   alert("Pedido guardado correctamente.");
+   await loadAll();
+  }catch(e){
+   $("orderMsg").textContent="Error al guardar: "+e.message;
+   btn.disabled=false;
+  }
+ };
+}
+
+// 2. POR PREPARAR
+function renderPrep(c){
+ const pending=orders.filter(o=>
+  o.source==="qr" && o.status!=="ready" && o.status!=="cancelled"
+ );
+
+ c.innerHTML=`
+ <div class="panel">
+  <h2>Por preparar</h2>
+  <div id="pendingOrders">
+   ${pending.map(o=>`
+    <div class="item">
+     <h3>Pedido #${o.order_number||o.id}</h3>
+     <p>${o.table_id?
+      "Mesa "+(tables.find(t=>t.id===o.table_id)?.table_number||"?"):
+      "Para llevar"}</p>
+     <div id="prepItems${o.id}">Cargando productos...</div>
+     <strong>Total: ${money(o.total)}</strong>
+     <label>Medio de pago</label>
+     <select id="prepPay${o.id}">
+      <option value="cash">Efectivo</option>
+      <option value="mercadopago">Mercado Pago</option>
+     </select>
+     <p><button data-ready="${o.id}">
+      Marcar como listo y enviar al historial
+     </button></p>
+    </div>
+   `).join("")||"No hay pedidos pendientes."}
+  </div>
+ </div>`;
+
+ pending.forEach(async o=>{
+  try{
+   const items=await getItems(o.id);
+   const el=$("prepItems"+o.id);
+   if(el)el.innerHTML=items.map(i=>
+    `${esc(i.product_name)} × ${i.quantity}`
+   ).join("<br>");
+  }catch(e){
+   const el=$("prepItems"+o.id);
+   if(el)el.textContent="Error: "+e.message;
+  }
+ });
+
+ c.querySelectorAll("[data-ready]").forEach(b=>{
+  b.onclick=async()=>{
+   const id=Number(b.dataset.ready);
+   const payment=$("prepPay"+id).value;
+   b.disabled=true;
+   const {error}=await db.from("orders").update({
+    status:"ready",
+    payment_method:payment,
+    payment_status:"paid"
+   }).eq("id",id);
+
+   if(error){
+    alert(error.message);
+    b.disabled=false;
+   }else{
+    await loadAll();
+   }
+  };
+ });
+}
+
+// 3. HISTORIAL
+async function renderHistory(c){
+ c.innerHTML=`
+ <div class="panel">
+  <h2>Historial</h2>
+  <input id="historySearch" placeholder="Buscar pedido o producto...">
+  <div id="historyList">Cargando historial...</div>
+ </div>`;
+
+ try{
+  const enriched=await Promise.all(orders.map(async o=>({
+   order:o,
+   items:await getItems(o.id)
+  })));
+
+  const draw=()=>{
+   const q=$("historySearch").value.toLowerCase();
+   $("historyList").innerHTML=enriched
+    .filter(({order:o,items})=>
+     (`${o.order_number} ${o.id} ${o.payment_method} ${
+      items.map(i=>i.product_name).join(" ")
+     }`).toLowerCase().includes(q)
+    )
+    .map(({order:o,items})=>`
+     <div class="item">
+      <h3>Pedido #${o.order_number||o.id}</h3>
+      <div class="small">
+       ${new Date(o.created_at).toLocaleString("es-AR")}
+      </div>
+      <p>${o.source==="qr"?"Pedido QR":"Pedido de barra"} ·
+       ${o.table_id?
+        "Mesa "+(tables.find(t=>t.id===o.table_id)?.table_number||"?"):
+        "Para llevar"}
+      </p>
+      <p>${items.map(i=>
+       `${esc(i.product_name)} × ${i.quantity} — ${money(i.subtotal)}`
+      ).join("<br>")}</p>
+      <strong>${money(o.total)}</strong>
+      <p class="small">
+       ${o.payment_method==="mercadopago"?"Mercado Pago":"Efectivo"}
+       · ${o.payment_status==="paid"?"Pagado":"Pendiente"}
+       · ${esc(o.status||"")}
+      </p>
+     </div>
+    `).join("")||"No se encontraron pedidos.";
+  };
+
+  $("historySearch").oninput=draw;
+  draw();
+ }catch(e){
+  $("historyList").textContent="Error al cargar historial: "+e.message;
+ }
+}
+
+// 4. CAJA
+function renderCash(c){
+ const paid=orders.filter(o=>o.payment_status==="paid");
+ const start=new Date();
+ start.setHours(0,0,0,0);
+ const today=paid.filter(o=>new Date(o.created_at)>=start);
+ const sum=list=>list.reduce((s,o)=>s+Number(o.total),0);
+ const cash=today.filter(o=>o.payment_method==="cash");
+ const mp=today.filter(o=>o.payment_method==="mercadopago");
+
+ c.innerHTML=`
+ <div class="panel">
+  <h2>Caja · Hoy</h2>
+  <div class="grid">
+   <div class="panel">Total ingresado
+    <div class="metric">${money(sum(today))}</div>
+   </div>
+   <div class="panel">Efectivo
+    <div class="metric">${money(sum(cash))}</div>
+   </div>
+   <div class="panel">Mercado Pago
+    <div class="metric">${money(sum(mp))}</div>
+   </div>
+   <div class="panel">Pedidos pagados
+    <div class="metric">${today.length}</div>
+   </div>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>Movimientos de hoy</h2>
+  ${today.map(o=>`
+   <div class="item">
+    Pedido #${o.order_number||o.id}
+    <strong style="float:right">${money(o.total)}</strong>
+    <div class="small">
+     ${o.payment_method==="mercadopago"?"Mercado Pago":"Efectivo"}
+     · ${new Date(o.created_at).toLocaleString("es-AR")}
+    </div>
+   </div>
+  `).join("")||"Todavía no hay movimientos."}
+ </div>`;
+}
+
+// 5. PRODUCTOS
+function renderProducts(c){
+ c.innerHTML=`
+ <div class="panel">
+  <h2>Productos</h2>
+  <input id="prodSearch" placeholder="Buscar producto...">
+  <div class="row">
+   <button id="addProduct">＋ Agregar producto</button>
+   <select id="catFilter">
+    <option value="">Todas las categorías</option>
+    <option>Cafés</option><option>Bebidas</option>
+    <option>Comida</option><option>Pastelería</option><option>Otros</option>
+   </select>
+  </div>
+  <div id="productList"></div>
+ </div>`;
+
+ const draw=()=>{
+  const q=$("prodSearch").value.toLowerCase();
+  const cat=$("catFilter").value;
+  const list=products.filter(p=>
+   (!cat||p.category===cat) &&
+   `${p.name} ${p.category}`.toLowerCase().includes(q)
+  );
+
+  $("productList").innerHTML=list.map(p=>`
+   <div class="item">
+    <div class="row">
+     <div>
+      <h3>${esc(p.name)}</h3>
+      <span class="small">
+       ${esc(p.category)} · Stock: ${p.stock_quantity} ·
+       ${p.is_available?"Disponible":"Agotado"}
+      </span>
+      <div class="metric">${money(p.price)}</div>
+     </div>
+     <button class="secondary" data-edit="${p.id}">Editar</button>
+     <button class="secondary" data-stock="${p.id}">
+      ${p.is_available?"Agotar":"Reponer"}
+     </button>
+    </div>
+   </div>
+  `).join("")||"No hay productos.";
+
+  $("productList").querySelectorAll("[data-edit]").forEach(b=>{
+   b.onclick=()=>editProduct(Number(b.dataset.edit));
+  });
+  $("productList").querySelectorAll("[data-stock]").forEach(b=>{
+   b.onclick=async()=>{
+    const p=products.find(x=>x.id===Number(b.dataset.stock));
+    let qty=0;
+    if(!p.is_available){
+     const answer=prompt("Cantidad de stock para reponer:","10");
+     if(answer===null)return;
+     qty=Math.max(0,Number(answer)||0);
+     if(qty===0){alert("Ingresá una cantidad mayor que cero.");return;}
+    }
+    const {error}=await db.from("products")
+     .update({stock_quantity:qty}).eq("id",p.id);
+    if(error)alert(error.message);
+    else await loadAll();
+   };
+  });
+ };
+
+ async function editProduct(id){
+  const p=products.find(x=>x.id===id);
+  const name=prompt("Nombre del producto:",p?.name||"");
+  if(name===null)return;
+  const price=prompt("Precio:",p?.price??"");
+  if(price===null)return;
+  const category=prompt(
+   "Categoría: Cafés, Bebidas, Comida, Pastelería u Otros",
+   p?.category||"Otros"
+  );
+  if(category===null)return;
+  const stock=prompt("Cantidad en stock:",p?.stock_quantity??"0");
+  if(stock===null)return;
+
+  const validCategories=["Cafés","Bebidas","Comida","Pastelería","Otros"];
+  const payload={
+   name:name.trim(),
+   price:Number(price),
+   category:category.trim(),
+   stock_quantity:Math.max(0,Number(stock)||0)
+  };
+
+  if(!payload.name||!Number.isFinite(payload.price)||payload.price<0){
+   alert("Revisá el nombre y el precio.");return;
+  }
+  if(!validCategories.includes(payload.category)){
+   alert("La categoría no es válida.");return;
+  }
+
+  const result=p?
+   await db.from("products").update(payload).eq("id",id):
+   await db.from("products").insert(payload);
+
+  if(result.error)alert(result.error.message);
+  else await loadAll();
+ }
+
+ $("addProduct").onclick=()=>editProduct(null);
+ $("prodSearch").oninput=draw;
+ $("catFilter").onchange=draw;
+ draw();
+}
+
 function renderTables(c){
  c.innerHTML=`<div class="panel"><h2>Mesas</h2>
  <div class="grid">${tables.map(t=>`

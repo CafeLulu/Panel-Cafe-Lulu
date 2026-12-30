@@ -33,8 +33,7 @@ nav{display:flex;gap:8px;overflow:auto;padding:12px 0}nav button{white-space:now
   <h2>Ingresar al panel</h2>
   <label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="username" placeholder="tu correo">
   <label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña">
-  <button id="loginBtn" type="button" style="width:100%">Ingresar</button>
-<div id="loginMsg" class="msg"></div>
+  <button id="loginBtn" type="button" style="width:100%">Ingresar</button><div id="loginMsg" class="msg"></div>
 </div>
 <main id="app" class="wrap hidden">
   <div id="sectionNav" class="section-nav hidden">
@@ -42,7 +41,7 @@ nav{display:flex;gap:8px;overflow:auto;padding:12px 0}nav button{white-space:now
     <span id="sectionTitle"></span>
   </div>
   <nav id="nav" class="hidden">
-    <button data-tab="new">Nuevo pedido</button><button data-tab="prep">Por preparar</button><button data-tab="history">Historial</button><button data-tab="cash">Caja</button><button data-tab="stats">Estadísticas</button><button data-tab="products">Productos</button><button data-tab="tables">Mesas</button>
+    <button type="button" data-tab="new">Nuevo pedido</button><button type="button" data-tab="prep">Por preparar</button><button type="button" data-tab="history">Historial</button><button type="button" data-tab="cash">Caja</button><button type="button" data-tab="stats">Estadísticas</button><button type="button" data-tab="products">Productos</button><button type="button" data-tab="tables">Mesas</button>
   </nav>
   <section id="content"></section>
 </main>
@@ -50,9 +49,9 @@ nav{display:flex;gap:8px;overflow:auto;padding:12px 0}nav button{white-space:now
 <script>
 
 
+const $ = id => document.getElementById(id);
 const SUPABASE_URL = "https://ffuwcmrbmxbpychmmmnh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_TeWwf0JHPkf_IHUyKbzAKw_wooF4HJp";
-const $ = id => document.getElementById(id);
 if (!window.supabase || typeof window.supabase.createClient !== "function") {
   $("loginBtn").disabled = true;
   say("loginMsg", "No se pudo cargar la conexión. Revisá internet y recargá la página.");
@@ -83,6 +82,7 @@ async function login(){
   $("loginBtn").disabled=false;
  }
 }
+window.login=login;
 $("loginBtn").addEventListener("click",login);
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();showLogin()});
@@ -108,586 +108,79 @@ function nav(){document.querySelectorAll("#nav button").forEach(b=>b.classList.t
 function openSection(tab){currentTab=tab;nav();render()}
 $("backHome").addEventListener("click",()=>openSection("home"));
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;openSection(b.dataset.tab)});
-
 function render(){
  const c=$("content");
-
+ if(!c) return;
  $("nav").classList.toggle("hidden",currentTab==="home");
  $("sectionNav").classList.toggle("hidden",currentTab==="home");
-
  if(currentTab==="home"){
-  c.innerHTML=`
-  <div class="home-hero">
-   <div class="brand">CAFÉ LULÚ</div>
-   <p>Panel de administración</p>
-   <h2>¿Qué querés hacer hoy?</h2>
-  </div>
+  $("sectionTitle").textContent="";
+  c.innerHTML=`<div class="home-hero"><div class="brand">CAFÉ LULÚ</div><p>Panel de administración</p><h2>¿Qué querés hacer hoy?</h2></div>
   <div class="home-grid">
-   <button class="home-card" data-open="new"><span class="ico">▤</span><strong>Nuevo pedido</strong><span>Cargar pedidos manualmente.</span></button>
-   <button class="home-card" data-open="prep"><span class="ico">♨</span><strong>Por preparar</strong><span>Pedidos recibidos por QR.</span></button>
-   <button class="home-card" data-open="history"><span class="ico">◷</span><strong>Historial</strong><span>Ventas y pedidos anteriores.</span></button>
-   <button class="home-card" data-open="cash"><span class="ico">▣</span><strong>Caja</strong><span>Ingresos en efectivo y Mercado Pago.</span></button>
-   <button class="home-card" data-open="stats"><span class="ico">▥</span><strong>Estadísticas</strong><span>Resumen de ventas y productos.</span></button>
-   <button class="home-card" data-open="products"><span class="ico">⬡</span><strong>Productos</strong><span>Precios, categorías y stock.</span></button>
-   <button class="home-card" data-open="tables"><span class="ico">▱</span><strong>Mesas</strong><span>Mesas libres y ocupadas.</span></button>
+   <button type="button" class="home-card" data-open="new"><span class="ico">▤</span><strong>Nuevo pedido</strong><span>Cargar pedidos manualmente.</span></button>
+   <button type="button" class="home-card" data-open="prep"><span class="ico">♨</span><strong>Por preparar</strong><span>Pedidos recibidos por QR.</span></button>
+   <button type="button" class="home-card" data-open="history"><span class="ico">◷</span><strong>Historial</strong><span>Ventas y pedidos anteriores.</span></button>
+   <button type="button" class="home-card" data-open="cash"><span class="ico">▣</span><strong>Caja</strong><span>Ingresos en efectivo y Mercado Pago.</span></button>
+   <button type="button" class="home-card" data-open="stats"><span class="ico">▥</span><strong>Estadísticas</strong><span>Resumen de ventas y productos.</span></button>
+   <button type="button" class="home-card" data-open="products"><span class="ico">⬡</span><strong>Productos</strong><span>Precios, categorías y stock.</span></button>
+   <button type="button" class="home-card" data-open="tables"><span class="ico">▱</span><strong>Mesas</strong><span>Mesas libres y ocupadas.</span></button>
   </div>`;
-
-  c.querySelectorAll("[data-open]").forEach(b=>{
-   b.addEventListener("click",()=>{
-    openSection(b.dataset.open);
-   });
-  });
   return;
  }
-
- const titles={
-  new:"Nuevo pedido",
-  prep:"Por preparar",
-  history:"Historial",
-  cash:"Caja",
-  stats:"Estadísticas",
-  products:"Productos",
-  tables:"Mesas"
- };
-
+ const titles={new:"Nuevo pedido",prep:"Por preparar",history:"Historial",cash:"Caja",stats:"Estadísticas",products:"Productos",tables:"Mesas"};
  $("sectionTitle").textContent=titles[currentTab]||"Café Lulú";
-
  try{
   switch(currentTab){
-   case "new":
-    renderNew(c);
-    break;
-   case "prep":
-    renderPrep(c);
-    break;
-   case "history":
-    renderHistory(c);
-    break;
-   case "cash":
-    renderCash(c);
-    break;
-   case "products":
-    renderProducts(c);
-    break;
-   case "tables":
-    renderTables(c);
-    break;
-   case "stats":
-    renderStats(c);
-    break;
-   default:
-    c.innerHTML='<div class="panel">Sección no encontrada.</div>';
+   case "new": renderNew(c); break;
+   case "prep": renderPrep(c); break;
+   case "history": renderHistory(c); break;
+   case "cash": renderCash(c); break;
+   case "stats": renderStats(c); break;
+   case "products": renderProducts(c); break;
+   case "tables": renderTables(c); break;
+   default: c.innerHTML='<div class="panel">Sección no encontrada.</div>';
   }
- }catch(e){
-  c.innerHTML=`
-   <div class="panel">
-    <h2>No se pudo abrir esta sección</h2>
-    <p>${esc(e.message||"Error desconocido")}</p>
-   </div>`;
-  console.error("Error al abrir sección:",currentTab,e);
+ }catch(err){
+  console.error("Error al abrir sección",currentTab,err);
+  c.innerHTML=`<div class="panel"><h2>No se pudo abrir ${esc(titles[currentTab]||"la sección")}</h2><p>${esc(err?.message||"Error desconocido")}</p><button type="button" class="secondary" id="retrySection">Volver a intentar</button></div>`;
+  const retry=$("retrySection");
+  if(retry) retry.onclick=()=>render();
  }
 }
+// Delegación única: funciona aunque se vuelva a dibujar el menú principal.
+$("content").addEventListener("click",e=>{
+ const b=e.target.closest("button[data-open]");
+ if(b) openSection(b.dataset.open);
+});
 
-async function getItems(orderId){
- const {data,error}=await db.from("order_items")
-  .select("*").eq("order_id",orderId);
- if(error) throw error;
- return data||[];
-}
-
-// 1. NUEVO PEDIDO
 function renderNew(c){
- cart=[];
- c.innerHTML=`
- <div class="panel">
-  <h2>Nuevo pedido</h2>
-  <label>Tipo de pedido</label>
-  <select id="orderType">
-   <option value="local">Para comer acá</option>
-   <option value="takeaway">Para llevar</option>
-  </select>
-  <div id="tableWrap">
-   <label>Elegir mesa</label>
-   <select id="orderTable">
-    <option value="">Seleccionar mesa</option>
-    ${tables.filter(t=>!t.is_occupied).map(t=>
-     `<option value="${t.id}">Mesa ${t.table_number}</option>`
-    ).join("")}
-   </select>
-  </div>
-  <label>Buscar producto</label>
-  <input id="productSearch" placeholder="Buscar producto...">
-  <div id="productChoices" class="products"></div>
- </div>
- <div class="panel">
-  <h2>Resumen del pedido</h2>
-  <div id="cartItems">Todavía no agregaste productos.</div>
-  <h3 id="cartTotal">Total: $0</h3>
-  <label>Medio de pago</label>
-  <select id="payment">
-   <option value="cash">Efectivo</option>
-   <option value="mercadopago">Mercado Pago</option>
-  </select>
-  <button id="saveOrder" style="width:100%">Confirmar pedido</button>
-  <div id="orderMsg" class="msg"></div>
- </div>`;
-
- const drawProducts=()=>{
-  const q=$("productSearch").value.toLowerCase();
-  const available=products.filter(p=>
-   p.is_available && Number(p.stock_quantity)>0 &&
-   (p.name+" "+p.category).toLowerCase().includes(q)
-  );
-  $("productChoices").innerHTML=available.map(p=>`
-   <button class="product" data-add="${p.id}">
-    <strong>${esc(p.name)}</strong>
-    ${esc(p.category)}<br>${money(p.price)}
-    <br><span class="small">Stock: ${p.stock_quantity}</span>
-   </button>
-  `).join("")||"No hay productos disponibles.";
-
-  $("productChoices").querySelectorAll("[data-add]").forEach(b=>{
-   b.onclick=()=>{
-    const p=products.find(x=>x.id===Number(b.dataset.add));
-    const line=cart.find(x=>x.id===p.id);
-    if(line){
-     if(line.qty>=Number(p.stock_quantity)){
-      alert("No hay más stock disponible.");return;
-     }
-     line.qty++;
-    }else{
-     cart.push({id:p.id,name:p.name,price:Number(p.price),
-      qty:1,stock:Number(p.stock_quantity)});
-    }
-    drawCart();
-   };
-  });
- };
-
- const drawCart=()=>{
-  $("cartItems").innerHTML=cart.map(x=>`
-   <div class="item">
-    <strong>${esc(x.name)}</strong> × ${x.qty}
-    <div class="row">
-     <span>${money(x.price*x.qty)}</span>
-     <button class="secondary" data-minus="${x.id}">−</button>
-     <button class="secondary" data-plus="${x.id}">+</button>
-     <button class="danger" data-remove="${x.id}">Quitar</button>
-    </div>
-   </div>
-  `).join("")||"Todavía no agregaste productos.";
-
-  $("cartTotal").textContent="Total: "+money(
-   cart.reduce((s,x)=>s+x.price*x.qty,0)
-  );
-
-  $("cartItems").querySelectorAll("[data-minus]").forEach(b=>{
-   b.onclick=()=>{
-    const x=cart.find(z=>z.id===Number(b.dataset.minus));
-    x.qty--;
-    if(x.qty<=0)cart=cart.filter(z=>z.id!==x.id);
-    drawCart();
-   };
-  });
-  $("cartItems").querySelectorAll("[data-plus]").forEach(b=>{
-   b.onclick=()=>{
-    const x=cart.find(z=>z.id===Number(b.dataset.plus));
-    if(x.qty<x.stock)x.qty++;
-    else alert("Stock insuficiente.");
-    drawCart();
-   };
-  });
-  $("cartItems").querySelectorAll("[data-remove]").forEach(b=>{
-   b.onclick=()=>{
-    cart=cart.filter(z=>z.id!==Number(b.dataset.remove));
-    drawCart();
-   };
-  });
- };
-
- $("orderType").onchange=()=>{
-  $("tableWrap").classList.toggle("hidden",
-   $("orderType").value!=="local");
- };
- $("productSearch").oninput=drawProducts;
- drawProducts();
- drawCart();
-
- $("saveOrder").onclick=async()=>{
-  if(!cart.length){
-   $("orderMsg").textContent="Agregá al menos un producto.";return;
-  }
-  const type=$("orderType").value;
-  const tableId=type==="local"?Number($("orderTable").value):null;
-  if(type==="local"&&!tableId){
-   $("orderMsg").textContent="Elegí una mesa.";return;
-  }
-  const total=cart.reduce((s,x)=>s+x.price*x.qty,0);
-  const payment=$("payment").value;
-  const btn=$("saveOrder");
-  btn.disabled=true;
-  $("orderMsg").textContent="Guardando pedido...";
-
-  try{
-   const {data:order,error}=await db.from("orders").insert({
-    source:"barra",
-    order_type:type,
-    table_id:tableId,
-    status:"ready",
-    payment_method:payment,
-    payment_status:"paid",
-    total:total
-   }).select().single();
-
-   if(error)throw error;
-
-   const items=cart.map(x=>({
-    order_id:order.id,
-    product_id:x.id,
-    product_name:x.name,
-    quantity:x.qty,
-    unit_price:x.price,
-    subtotal:x.price*x.qty
-   }));
-
-   const {error:itemError}=await db.from("order_items").insert(items);
-   if(itemError)throw itemError;
-
-   for(const x of cart){
-    const p=products.find(z=>z.id===x.id);
-    const {error:stockError}=await db.from("products")
-     .update({stock_quantity:Number(p.stock_quantity)-x.qty})
-     .eq("id",x.id);
-    if(stockError)throw stockError;
-   }
-
-   if(tableId){
-    const {error:tableError}=await db.from("cafe_tables")
-     .update({is_occupied:true}).eq("id",tableId);
-    if(tableError)throw tableError;
-   }
-
-   alert("Pedido guardado correctamente.");
-   await loadAll();
-  }catch(e){
-   $("orderMsg").textContent="Error al guardar: "+e.message;
-   btn.disabled=false;
-  }
- };
+ c.innerHTML=`<div class="panel"><h2>Nuevo pedido</h2><div class="row"><div><label>Tipo</label><select id="otype"><option value="local">Consumir en local</option><option value="takeaway">Para llevar</option></select></div><div id="tableWrap"><label>Mesa</label><select id="tableChoice">${tables.map(t=>`<option value="${t.id}">Mesa ${t.table_number}</option>`).join("")}</select></div></div><label>Productos</label><div class="products">${products.filter(p=>p.is_available&&Number(p.stock_quantity)>0).map(p=>`<button class="product" data-product="${p.id}"><strong>${esc(p.name)}</strong>${money(p.price)}<div class="small">${esc(p.category)}</div></button>`).join("")||"No hay productos disponibles."}</div><h3 style="margin-top:18px">Pedido</h3><div id="cartView"></div><h3 id="cartTotal">Total: $0</h3><label>Medio de pago</label><select id="payment"><option value="Efectivo">Efectivo</option><option value="Mercado Pago">Mercado Pago</option></select><button id="saveOrder">Confirmar pedido pagado</button><div id="newMsg" class="msg"></div></div>`;
+ cart=[];updateCart();
+ $("otype").onchange=()=>{$("tableWrap").classList.toggle("hidden",$("otype").value!=="local")};
+ c.querySelectorAll("[data-product]").forEach(b=>b.onclick=()=>{const p=products.find(x=>x.id===Number(b.dataset.product));const found=cart.find(x=>x.id===p.id);if(found)found.quantity++;else cart.push({id:p.id,name:p.name,price:Number(p.price),quantity:1});updateCart()});
+ $("saveOrder").onclick=saveOrder;
 }
-
-// 2. POR PREPARAR
-function renderPrep(c){
- const pending=orders.filter(o=>
-  o.source==="qr" && o.status!=="ready" && o.status!=="cancelled"
- );
-
- c.innerHTML=`
- <div class="panel">
-  <h2>Por preparar</h2>
-  <div id="pendingOrders">
-   ${pending.map(o=>`
-    <div class="item">
-     <h3>Pedido #${o.order_number||o.id}</h3>
-     <p>${o.table_id?
-      "Mesa "+(tables.find(t=>t.id===o.table_id)?.table_number||"?"):
-      "Para llevar"}</p>
-     <div id="prepItems${o.id}">Cargando productos...</div>
-     <strong>Total: ${money(o.total)}</strong>
-     <label>Medio de pago</label>
-     <select id="prepPay${o.id}">
-      <option value="cash">Efectivo</option>
-      <option value="mercadopago">Mercado Pago</option>
-     </select>
-     <p><button data-ready="${o.id}">
-      Marcar como listo y enviar al historial
-     </button></p>
-    </div>
-   `).join("")||"No hay pedidos pendientes."}
-  </div>
- </div>`;
-
- pending.forEach(async o=>{
-  try{
-   const items=await getItems(o.id);
-   const el=$("prepItems"+o.id);
-   if(el)el.innerHTML=items.map(i=>
-    `${esc(i.product_name)} × ${i.quantity}`
-   ).join("<br>");
-  }catch(e){
-   const el=$("prepItems"+o.id);
-   if(el)el.textContent="Error: "+e.message;
-  }
- });
-
- c.querySelectorAll("[data-ready]").forEach(b=>{
-  b.onclick=async()=>{
-   const id=Number(b.dataset.ready);
-   const payment=$("prepPay"+id).value;
-   b.disabled=true;
-   const {error}=await db.from("orders").update({
-    status:"ready",
-    payment_method:payment,
-    payment_status:"paid"
-   }).eq("id",id);
-
-   if(error){
-    alert(error.message);
-    b.disabled=false;
-   }else{
-    await loadAll();
-   }
-  };
- });
+function updateCart(){const v=$("cartView");if(!v)return;v.innerHTML=cart.map(x=>`<div class="item row"><div>${esc(x.name)} × ${x.quantity}<div class="small">${money(x.price*x.quantity)}</div></div><button class="secondary" data-less="${x.id}">−</button><button class="secondary" data-more="${x.id}">+</button></div>`).join("")||'<div class="small">Todavía no agregaste productos.</div>';v.querySelectorAll("[data-less]").forEach(b=>b.onclick=()=>changeQty(Number(b.dataset.less),-1));v.querySelectorAll("[data-more]").forEach(b=>b.onclick=()=>changeQty(Number(b.dataset.more),1));$("cartTotal").textContent="Total: "+money(cart.reduce((s,x)=>s+x.price*x.quantity,0))}
+function changeQty(id,d){const x=cart.find(a=>a.id===id);if(x){x.quantity+=d;if(x.quantity<=0)cart=cart.filter(a=>a.id!==id)}updateCart()}
+async function saveOrder(){
+ if(!cart.length){say("newMsg","Agregá al menos un producto.");return}
+ const type=$("otype").value,table=type==="local"?tables.find(t=>t.id===Number($("tableChoice").value)):null,total=cart.reduce((s,x)=>s+x.price*x.quantity,0);
+ $("saveOrder").disabled=true;
+ const {data:ord,error}=await db.from("orders").insert({source:"barra",order_type:type,table_id:table?.id??null,status:"paid",payment_method:$("payment").value,payment_status:"paid",total}).select().single();
+ if(error){say("newMsg","Error: "+error.message);$("saveOrder").disabled=false;return}
+ const rows=cart.map(x=>({order_id:ord.id,product_id:x.id,product_name:x.name,quantity:x.quantity,unit_price:x.price,subtotal:x.price*x.quantity}));
+ const {error:ie}=await db.from("order_items").insert(rows);
+ if(ie){say("newMsg","El pedido se creó, pero falló el detalle: "+ie.message);$("saveOrder").disabled=false;return}
+ if(table)await db.from("cafe_tables").update({is_occupied:true}).eq("id",table.id);
+ for(const x of cart){const p=products.find(z=>z.id===x.id);await db.from("products").update({stock_quantity:Math.max(0,Number(p.stock_quantity)-x.quantity)}).eq("id",x.id)}
+ say("newMsg","Pedido guardado.");cart=[];await loadAll();
 }
-
-// 3. HISTORIAL
-async function renderHistory(c){
- c.innerHTML=`
- <div class="panel">
-  <h2>Historial</h2>
-  <input id="historySearch" placeholder="Buscar pedido o producto...">
-  <div id="historyList">Cargando historial...</div>
- </div>`;
-
- try{
-  const enriched=await Promise.all(orders.map(async o=>({
-   order:o,
-   items:await getItems(o.id)
-  })));
-
-  const draw=()=>{
-   const q=$("historySearch").value.toLowerCase();
-   $("historyList").innerHTML=enriched
-    .filter(({order:o,items})=>
-     (`${o.order_number} ${o.id} ${o.payment_method} ${
-      items.map(i=>i.product_name).join(" ")
-     }`).toLowerCase().includes(q)
-    )
-    .map(({order:o,items})=>`
-     <div class="item">
-      <h3>Pedido #${o.order_number||o.id}</h3>
-      <div class="small">
-       ${new Date(o.created_at).toLocaleString("es-AR")}
-      </div>
-      <p>${o.source==="qr"?"Pedido QR":"Pedido de barra"} ·
-       ${o.table_id?
-        "Mesa "+(tables.find(t=>t.id===o.table_id)?.table_number||"?"):
-        "Para llevar"}
-      </p>
-      <p>${items.map(i=>
-       `${esc(i.product_name)} × ${i.quantity} — ${money(i.subtotal)}`
-      ).join("<br>")}</p>
-      <strong>${money(o.total)}</strong>
-      <p class="small">
-       ${o.payment_method==="mercadopago"?"Mercado Pago":"Efectivo"}
-       · ${o.payment_status==="paid"?"Pagado":"Pendiente"}
-       · ${esc(o.status||"")}
-      </p>
-     </div>
-    `).join("")||"No se encontraron pedidos.";
-  };
-
-  $("historySearch").oninput=draw;
-  draw();
- }catch(e){
-  $("historyList").textContent="Error al cargar historial: "+e.message;
- }
-}
-
-// 4. CAJA
-function renderCash(c){
- const paid=orders.filter(o=>o.payment_status==="paid");
- const start=new Date();
- start.setHours(0,0,0,0);
- const today=paid.filter(o=>new Date(o.created_at)>=start);
- const sum=list=>list.reduce((s,o)=>s+Number(o.total),0);
- const cash=today.filter(o=>o.payment_method==="cash");
- const mp=today.filter(o=>o.payment_method==="mercadopago");
-
- c.innerHTML=`
- <div class="panel">
-  <h2>Caja · Hoy</h2>
-  <div class="grid">
-   <div class="panel">Total ingresado
-    <div class="metric">${money(sum(today))}</div>
-   </div>
-   <div class="panel">Efectivo
-    <div class="metric">${money(sum(cash))}</div>
-   </div>
-   <div class="panel">Mercado Pago
-    <div class="metric">${money(sum(mp))}</div>
-   </div>
-   <div class="panel">Pedidos pagados
-    <div class="metric">${today.length}</div>
-   </div>
-  </div>
- </div>
- <div class="panel">
-  <h2>Movimientos de hoy</h2>
-  ${today.map(o=>`
-   <div class="item">
-    Pedido #${o.order_number||o.id}
-    <strong style="float:right">${money(o.total)}</strong>
-    <div class="small">
-     ${o.payment_method==="mercadopago"?"Mercado Pago":"Efectivo"}
-     · ${new Date(o.created_at).toLocaleString("es-AR")}
-    </div>
-   </div>
-  `).join("")||"Todavía no hay movimientos."}
- </div>`;
-}
-
-// 5. PRODUCTOS
-function renderProducts(c){
- c.innerHTML=`
- <div class="panel">
-  <h2>Productos</h2>
-  <input id="prodSearch" placeholder="Buscar producto...">
-  <div class="row">
-   <button id="addProduct">＋ Agregar producto</button>
-   <select id="catFilter">
-    <option value="">Todas las categorías</option>
-    <option>Cafés</option><option>Bebidas</option>
-    <option>Comida</option><option>Pastelería</option><option>Otros</option>
-   </select>
-  </div>
-  <div id="productList"></div>
- </div>`;
-
- const draw=()=>{
-  const q=$("prodSearch").value.toLowerCase();
-  const cat=$("catFilter").value;
-  const list=products.filter(p=>
-   (!cat||p.category===cat) &&
-   `${p.name} ${p.category}`.toLowerCase().includes(q)
-  );
-
-  $("productList").innerHTML=list.map(p=>`
-   <div class="item">
-    <div class="row">
-     <div>
-      <h3>${esc(p.name)}</h3>
-      <span class="small">
-       ${esc(p.category)} · Stock: ${p.stock_quantity} ·
-       ${p.is_available?"Disponible":"Agotado"}
-      </span>
-      <div class="metric">${money(p.price)}</div>
-     </div>
-     <button class="secondary" data-edit="${p.id}">Editar</button>
-     <button class="secondary" data-stock="${p.id}">
-      ${p.is_available?"Agotar":"Reponer"}
-     </button>
-    </div>
-   </div>
-  `).join("")||"No hay productos.";
-
-  $("productList").querySelectorAll("[data-edit]").forEach(b=>{
-   b.onclick=()=>editProduct(Number(b.dataset.edit));
-  });
-  $("productList").querySelectorAll("[data-stock]").forEach(b=>{
-   b.onclick=async()=>{
-    const p=products.find(x=>x.id===Number(b.dataset.stock));
-    let qty=0;
-    if(!p.is_available){
-     const answer=prompt("Cantidad de stock para reponer:","10");
-     if(answer===null)return;
-     qty=Math.max(0,Number(answer)||0);
-     if(qty===0){alert("Ingresá una cantidad mayor que cero.");return;}
-    }
-    const {error}=await db.from("products")
-     .update({stock_quantity:qty}).eq("id",p.id);
-    if(error)alert(error.message);
-    else await loadAll();
-   };
-  });
- };
-
- async function editProduct(id){
-  const p=products.find(x=>x.id===id);
-  const name=prompt("Nombre del producto:",p?.name||"");
-  if(name===null)return;
-  const price=prompt("Precio:",p?.price??"");
-  if(price===null)return;
-  const category=prompt(
-   "Categoría: Cafés, Bebidas, Comida, Pastelería u Otros",
-   p?.category||"Otros"
-  );
-  if(category===null)return;
-  const stock=prompt("Cantidad en stock:",p?.stock_quantity??"0");
-  if(stock===null)return;
-
-  const validCategories=["Cafés","Bebidas","Comida","Pastelería","Otros"];
-  const payload={
-   name:name.trim(),
-   price:Number(price),
-   category:category.trim(),
-   stock_quantity:Math.max(0,Number(stock)||0)
-  };
-
-  if(!payload.name||!Number.isFinite(payload.price)||payload.price<0){
-   alert("Revisá el nombre y el precio.");return;
-  }
-  if(!validCategories.includes(payload.category)){
-   alert("La categoría no es válida.");return;
-  }
-
-  const result=p?
-   await db.from("products").update(payload).eq("id",id):
-   await db.from("products").insert(payload);
-
-  if(result.error)alert(result.error.message);
-  else await loadAll();
- }
-
- $("addProduct").onclick=()=>editProduct(null);
- $("prodSearch").oninput=draw;
- $("catFilter").onchange=draw;
- draw();
-}
-
-function renderTables(c){
- c.innerHTML=`<div class="panel"><h2>Mesas</h2>
- <div class="grid">${tables.map(t=>`
- <div class="panel">
- <h3>Mesa ${t.table_number}</h3>
- <span class="pill">${t.is_occupied?"Ocupada":"Libre"}</span>
- ${t.is_occupied?`<p><button class="danger" data-free="${t.id}">Liberar mesa</button></p>`:""}
- </div>`).join("")}</div></div>`;
- c.querySelectorAll("[data-free]").forEach(b=>b.onclick=async()=>{
-  if(!confirm("¿Liberar esta mesa?"))return;
-  const {error}=await db.from("cafe_tables")
-   .update({is_occupied:false}).eq("id",Number(b.dataset.free));
-  if(error)alert(error.message);
-  else loadAll();
- });
-}
-
-function renderStats(c){
- const start=new Date();
- start.setHours(0,0,0,0);
- const today=orders.filter(o=>
-  new Date(o.created_at)>=start && o.payment_status==="paid"
- );
- const total=today.reduce((s,o)=>s+Number(o.total),0);
- c.innerHTML=`<div class="grid">
- <div class="panel">Pedidos de hoy<div class="metric">${today.length}</div></div>
- <div class="panel">Ventas de hoy<div class="metric">${money(total)}</div></div>
- <div class="panel">Pedidos QR<div class="metric">${today.filter(o=>o.source==="qr").length}</div></div>
- <div class="panel">Pedidos de barra<div class="metric">${today.filter(o=>o.source!=="qr").length}</div></div>
- </div><div class="panel"><h2>Productos más pedidos</h2><div id="topProducts">Calculando...</div></div>`;
-
- Promise.all(today.map(o=>getItems(o.id))).then(all=>{
-  const count={};
-  all.flat().forEach(i=>{
-   count[i.product_name]=(count[i.product_name]||0)+Number(i.quantity);
-  });
-  $("topProducts").innerHTML=Object.entries(count)
-   .sort((a,b)=>b[1]-a[1])
-   .map(([n,q])=>`<div class="item">${esc(n)} · ${q}</div>`)
-   .join("")||"Todavía no hay ventas hoy.";
- });
-}
+async function getItems(orderId){const {data}=await db.from("order_items").select("*").eq("order_id",orderId);return data||[]}
+function renderPrep(c){const pending=orders.filter(o=>o.source==="qr"&&o.status!=="ready"&&o.status!=="paid");c.innerHTML=`<div class="panel"><h2>Por preparar · pedidos QR</h2>${pending.map(o=>`<div class="item"><strong>Pedido #${o.order_number||o.id}</strong> · ${o.table_id?"Mesa":"Para llevar"}<div>${money(o.total)}</div><div id="items${o.id}" class="small">Cargando productos…</div><label>Medio de pago</label><select id="pay${o.id}"><option>Efectivo</option><option>Mercado Pago</option></select><button data-ready="${o.id}">Marcar como listo y enviar al historial</button></div>`).join("")||"No hay pedidos QR pendientes."}</div>`;pending.forEach(async o=>{$("items"+o.id).textContent=(await getItems(o.id)).map(i=>`${i.quantity} × ${i.product_name}`).join(", ");c.querySelector(`[data-ready="${o.id}"]`).onclick=async()=>{const {error}=await db.from("orders").update({status:"paid",payment_status:"paid",payment_method:$("pay"+o.id).value,updated_at:new Date().toISOString()}).eq("id",o.id);if(error)alert(error.message);else loadAll()}})}
+async function renderHistory(c){c.innerHTML=`<div class="panel"><h2>Historial</h2><div class="row"><input id="histSearch" placeholder="Buscar número de pedido"><select id="histFilter"><option value="">Todos</option><option value="qr">QR</option><option value="barra">Barra</option></select></div><div id="historyList"></div></div>`;function draw(){const q=$("histSearch").value.toLowerCase(),f=$("histFilter").value;const list=orders.filter(o=>(!f||o.source===f)&&(!q||String(o.order_number||o.id).includes(q)));$("historyList").innerHTML=list.map(o=>`<div class="item"><strong>Pedido #${o.order_number||o.id}</strong> <span class="pill">${esc(o.source||"barra")}</span><div>${o.order_type==="takeaway"?"Para llevar":(o.table_id?"Mesa "+(tables.find(t=>t.id===o.table_id)?.table_number||""):"Sin mesa")} · ${money(o.total)}</div><div class="small">${new Date(o.created_at).toLocaleString("es-AR")} · ${esc(o.payment_method||"Sin pago")} · ${esc(o.status||"")}</div><div id="hi${o.id}" class="small"></div></div>`).join("")||"No hay pedidos.";list.forEach(async o=>{$("hi"+o.id).textContent=(await getItems(o.id)).map(i=>`${i.quantity} × ${i.product_name}`).join(", ")})}$("histSearch").oninput=draw;$("histFilter").onchange=draw;draw()}
+function renderCash(c){const today=new Date().toLocaleDateString("en-CA");const day=orders.filter(o=>o.payment_status==="paid"&&o.created_at?.slice(0,10)===today);const cash=day.filter(o=>o.payment_method==="Efectivo").reduce((s,o)=>s+Number(o.total),0),mp=day.filter(o=>o.payment_method==="Mercado Pago").reduce((s,o)=>s+Number(o.total),0);c.innerHTML=`<div class="grid"><div class="panel">Efectivo<div class="metric">${money(cash)}</div></div><div class="panel">Mercado Pago<div class="metric">${money(mp)}</div></div><div class="panel">Total del día<div class="metric">${money(cash+mp)}</div></div></div><div class="panel"><h2>Movimientos de hoy</h2>${day.map(o=>`<div class="item">Pedido #${o.order_number||o.id} · ${esc(o.payment_method)} · ${money(o.total)}</div>`).join("")||"Todavía no hay ventas pagadas hoy."}</div>`}
+function renderProducts(c){c.innerHTML=`<div class="panel"><h2>Productos</h2><div class="row"><div><label>Nombre</label><input id="pn" placeholder="Nombre del producto"></div><div><label>Categoría</label><select id="pc">${["Cafés","Bebidas","Comida","Pastelería","Otros"].map(x=>`<option>${x}</option>`).join("")}</select></div></div><div class="row"><div><label>Precio</label><input id="pp" type="number" min="0" placeholder="Precio"></div><div><label>Stock</label><input id="ps" type="number" min="0" value="10"></div></div><button id="addProduct">Agregar producto</button><div id="productMsg" class="msg"></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div id="productList">${products.map(p=>`<div class="item"><strong>${esc(p.name)}</strong> · ${money(p.price)} · Stock: ${p.stock_quantity} <span class="pill">${p.is_available?"Disponible":"Agotado"}</span><div class="row"><button class="secondary" data-edit="${p.id}">Editar</button><button class="secondary" data-stock="${p.id}">Cambiar stock</button></div></div>`).join("")}</div></div>`;$("addProduct").onclick=async()=>{const name=$("pn").value.trim(),price=Number($("pp").value),stock=Number($("ps").value);if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0){say("productMsg","Completá nombre, precio y stock correctamente.");return}const {error}=await db.from("products").insert({name,category:$("pc").value,price,stock_quantity:stock,is_available:stock>0});say("productMsg",error?"Error: "+error.message:"Producto agregado.");if(!error)loadAll()};c.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===Number(b.dataset.edit));const name=prompt("Nombre:",p.name);if(name===null)return;const price=prompt("Precio:",p.price);if(price===null)return;const {error}=await db.from("products").update({name,price:Number(price),updated_at:new Date().toISOString()}).eq("id",p.id);if(error)alert(error.message);else loadAll()});c.querySelectorAll("[data-stock]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===Number(b.dataset.stock));const stock=prompt("Nuevo stock:",p.stock_quantity);if(stock===null)return;const {error}=await db.from("products").update({stock_quantity:Number(stock),updated_at:new Date().toISOString()}).eq("id",p.id);if(error)alert(error.message);else loadAll()})}
+function renderTables(c){c.innerHTML=`<div class="panel"><h2>Mesas</h2><div class="grid">${tables.map(t=>`<div class="panel"><h3>Mesa ${t.table_number}</h3><span class="pill">${t.is_occupied?"Ocupada":"Libre"}</span>${t.is_occupied?`<p><button class="danger" data-free="${t.id}">Liberar mesa</button></p>`:""}</div>`).join("")}</div></div>`;c.querySelectorAll("[data-free]").forEach(b=>b.onclick=async()=>{if(confirm("¿Liberar esta mesa?")){const {error}=await db.from("cafe_tables").update({is_occupied:false}).eq("id",Number(b.dataset.free));if(error)alert(error.message);else loadAll()}})}
+function renderStats(c){const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());const today=orders.filter(o=>new Date(o.created_at)>=start&&o.payment_status==="paid");const count={};today.forEach(o=>{});c.innerHTML=`<div class="grid"><div class="panel">Pedidos de hoy<div class="metric">${today.length}</div></div><div class="panel">Facturación de hoy<div class="metric">${money(today.reduce((s,o)=>s+Number(o.total),0))}</div></div><div class="panel">Pedidos QR<div class="metric">${today.filter(o=>o.source==="qr").length}</div></div><div class="panel">Pedidos de barra<div class="metric">${today.filter(o=>o.source!=="qr").length}</div></div></div><div class="panel"><h2>Productos más pedidos · hoy</h2><div id="topProducts">Calculando…</div></div>`;Promise.all(today.map(o=>getItems(o.id))).then(all=>{all.flat().forEach(i=>count[i.product_name]=(count[i.product_name]||0)+Number(i.quantity));$("topProducts").innerHTML=Object.entries(count).sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<div class="item">${esc(n)} <strong>· ${q}</strong></div>`).join("")||"Todavía no hay productos vendidos hoy."})}
 </script>
-</body>
-</html>
+</body></html>

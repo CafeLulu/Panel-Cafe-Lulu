@@ -50,7 +50,7 @@ td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
 <input id="email" type="email" placeholder="Tu correo">
 <label>Contraseña</label>
 <input id="password" type="password" placeholder="Tu contraseña">
-<button onclick="login()">Ingresar al panel</button>
+<button onclick="document.getElementById('loginMsg').textContent='El botón funciona. Probando conexión...'; login()">Ingresar al panel</button>
 <p id="loginMsg" class="muted"></p>
 </div>
 

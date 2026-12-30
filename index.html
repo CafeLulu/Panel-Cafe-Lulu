@@ -128,11 +128,21 @@ function render(){
  }
  const titles={new:"Nuevo pedido",prep:"Por preparar",history:"Historial",cash:"Caja",stats:"Estadísticas",products:"Productos",tables:"Mesas"};
  $("sectionTitle").textContent=titles[currentTab]||"Café Lulú";
- if(currentTab==="new")renderNew(c);
- if(currentTab==="prep")renderPrep(c);
- if(currentTab==="history")renderHistory(c);
- if(currentTab==="cash")renderCash(c);
- if(currentTab==="products")renderProducts(c);
+if(currentTab==="new"){
+ try{renderNew(c)}catch(e){c.innerHTML='<div class="panel">Error en Nuevo pedido: '+esc(e.message)+'</div>'}
+}
+if(currentTab==="prep"){
+ try{renderPrep(c)}catch(e){c.innerHTML='<div class="panel">Error en Por preparar: '+esc(e.message)+'</div>'}
+}
+if(currentTab==="history"){
+ try{renderHistory(c)}catch(e){c.innerHTML='<div class="panel">Error en Historial: '+esc(e.message)+'</div>'}
+}
+if(currentTab==="cash"){
+ try{renderCash(c)}catch(e){c.innerHTML='<div class="panel">Error en Caja: '+esc(e.message)+'</div>'}
+}
+if(currentTab==="products"){
+ try{renderProducts(c)}catch(e){c.innerHTML='<div class="panel">Error en Productos: '+esc(e.message)+'</div>'}
+}
  if(currentTab==="tables")renderTables(c);
  if(currentTab==="stats")renderStats(c);
 }

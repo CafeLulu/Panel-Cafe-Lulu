@@ -33,7 +33,7 @@ nav{display:flex;gap:8px;overflow:auto;padding:12px 0}nav button{white-space:now
   <h2>Ingresar al panel</h2>
   <label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="username" placeholder="tu correo">
   <label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña">
-  <button id="loginBtn" style="width:100%">Ingresar</button><div id="loginMsg" class="msg"></div>
+  <button id="loginBtn" type="button" onclick="window.login()" style="width:100%">Ingresar</button><div id="loginMsg" class="msg"></div>
 </div>
 <main id="app" class="wrap hidden">
   <div id="sectionNav" class="section-nav hidden">
@@ -45,13 +45,19 @@ nav{display:flex;gap:8px;overflow:auto;padding:12px 0}nav button{white-space:now
   </nav>
   <section id="content"></section>
 </main>
-<script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+
 
 const SUPABASE_URL = "https://ffuwcmrbmxbpychmmmnh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_TeWwf0JHPkf_IHUyKbzAKw_wooF4HJp";
-const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
+if (!window.supabase || typeof window.supabase.createClient !== "function") {
+  $("loginBtn").disabled = true;
+  say("loginMsg", "No se pudo cargar la conexión. Revisá internet y recargá la página.");
+  throw new Error("No se cargó Supabase JS desde jsDelivr");
+}
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentTab="home", products=[], tables=[], orders=[], cart=[], selectedTable=null, orderType="local";
 
 function money(n){return "$"+Number(n||0).toLocaleString("es-AR")}
@@ -62,17 +68,32 @@ function showLogin(){ $("loginScreen").classList.remove("hidden");$("app").class
 async function login(){
  const email=$("email").value.trim(), password=$("password").value;
  if(!email||!password){say("loginMsg","Ingresá tu correo y contraseña.");return}
- $("loginBtn").disabled=true;say("loginMsg","Conectando...");
- const {error}=await db.auth.signInWithPassword({email,password});
- $("loginBtn").disabled=false;
- if(error){say("loginMsg","No se pudo ingresar: "+error.message);return}
- say("loginMsg","");showApp();
+ $("loginBtn").disabled=true;
+ say("loginMsg","Conectando con Café Lulú...");
+ try {
+  const result=await db.auth.signInWithPassword({email,password});
+  if(result.error){say("loginMsg","No se pudo ingresar: "+result.error.message);return}
+  if(!result.data || !result.data.session){say("loginMsg","La cuenta no devolvió una sesión. Revisá el correo y la contraseña.");return}
+  say("loginMsg","");
+  showApp();
+ } catch(err) {
+  say("loginMsg","Error de conexión: "+(err?.message||"intentá nuevamente"));
+ } finally {
+  $("loginBtn").disabled=false;
+ }
 }
+window.login=login;
 $("loginBtn").addEventListener("click",login);
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();showLogin()});
-db.auth.getSession().then(({data})=>{if(data.session)showApp()});
-db.auth.onAuthStateChange((_event,session)=>{if(session)showApp();else showLogin()});
+db.auth.getSession().then(({data,error})=>{
+ if(error){say("loginMsg","No se pudo comprobar la sesión: "+error.message);return}
+ if(data.session)showApp();
+}).catch(err=>say("loginMsg","Error al comprobar sesión: "+(err?.message||"desconocido")));
+db.auth.onAuthStateChange((event,session)=>{
+ if(session && (event==="SIGNED_IN" || event==="TOKEN_REFRESHED")) showApp();
+ if(event==="SIGNED_OUT") showLogin();
+});
 
 async function loadAll(){
  const [p,t,o]=await Promise.all([
@@ -142,20 +163,4 @@ function renderPrep(c){const pending=orders.filter(o=>o.source==="qr"&&o.status!
 async function renderHistory(c){c.innerHTML=`<div class="panel"><h2>Historial</h2><div class="row"><input id="histSearch" placeholder="Buscar número de pedido"><select id="histFilter"><option value="">Todos</option><option value="qr">QR</option><option value="barra">Barra</option></select></div><div id="historyList"></div></div>`;function draw(){const q=$("histSearch").value.toLowerCase(),f=$("histFilter").value;const list=orders.filter(o=>(!f||o.source===f)&&(!q||String(o.order_number||o.id).includes(q)));$("historyList").innerHTML=list.map(o=>`<div class="item"><strong>Pedido #${o.order_number||o.id}</strong> <span class="pill">${esc(o.source||"barra")}</span><div>${o.order_type==="takeaway"?"Para llevar":(o.table_id?"Mesa "+(tables.find(t=>t.id===o.table_id)?.table_number||""):"Sin mesa")} · ${money(o.total)}</div><div class="small">${new Date(o.created_at).toLocaleString("es-AR")} · ${esc(o.payment_method||"Sin pago")} · ${esc(o.status||"")}</div><div id="hi${o.id}" class="small"></div></div>`).join("")||"No hay pedidos.";list.forEach(async o=>{$("hi"+o.id).textContent=(await getItems(o.id)).map(i=>`${i.quantity} × ${i.product_name}`).join(", ")})}$("histSearch").oninput=draw;$("histFilter").onchange=draw;draw()}
 function renderCash(c){const today=new Date().toLocaleDateString("en-CA");const day=orders.filter(o=>o.payment_status==="paid"&&o.created_at?.slice(0,10)===today);const cash=day.filter(o=>o.payment_method==="Efectivo").reduce((s,o)=>s+Number(o.total),0),mp=day.filter(o=>o.payment_method==="Mercado Pago").reduce((s,o)=>s+Number(o.total),0);c.innerHTML=`<div class="grid"><div class="panel">Efectivo<div class="metric">${money(cash)}</div></div><div class="panel">Mercado Pago<div class="metric">${money(mp)}</div></div><div class="panel">Total del día<div class="metric">${money(cash+mp)}</div></div></div><div class="panel"><h2>Movimientos de hoy</h2>${day.map(o=>`<div class="item">Pedido #${o.order_number||o.id} · ${esc(o.payment_method)} · ${money(o.total)}</div>`).join("")||"Todavía no hay ventas pagadas hoy."}</div>`}
 function renderProducts(c){c.innerHTML=`<div class="panel"><h2>Productos</h2><div class="row"><div><label>Nombre</label><input id="pn" placeholder="Nombre del producto"></div><div><label>Categoría</label><select id="pc">${["Cafés","Bebidas","Comida","Pastelería","Otros"].map(x=>`<option>${x}</option>`).join("")}</select></div></div><div class="row"><div><label>Precio</label><input id="pp" type="number" min="0" placeholder="Precio"></div><div><label>Stock</label><input id="ps" type="number" min="0" value="10"></div></div><button id="addProduct">Agregar producto</button><div id="productMsg" class="msg"></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div id="productList">${products.map(p=>`<div class="item"><strong>${esc(p.name)}</strong> · ${money(p.price)} · Stock: ${p.stock_quantity} <span class="pill">${p.is_available?"Disponible":"Agotado"}</span><div class="row"><button class="secondary" data-edit="${p.id}">Editar</button><button class="secondary" data-stock="${p.id}">Cambiar stock</button></div></div>`).join("")}</div></div>`;$("addProduct").onclick=async()=>{const name=$("pn").value.trim(),price=Number($("pp").value),stock=Number($("ps").value);if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0){say("productMsg","Completá nombre, precio y stock correctamente.");return}const {error}=await db.from("products").insert({name,category:$("pc").value,price,stock_quantity:stock,is_available:stock>0});say("productMsg",error?"Error: "+error.message:"Producto agregado.");if(!error)loadAll()};c.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===Number(b.dataset.edit));const name=prompt("Nombre:",p.name);if(name===null)return;const price=prompt("Precio:",p.price);if(price===null)return;const {error}=await db.from("products").update({name,price:Number(price),updated_at:new Date().toISOString()}).eq("id",p.id);if(error)alert(error.message);else loadAll()});c.querySelectorAll("[data-stock]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===Number(b.dataset.stock));const stock=prompt("Nuevo stock:",p.stock_quantity);if(stock===null)return;const {error}=await db.from("products").update({stock_quantity:Number(stock),updated_at:new Date().toISOString()}).eq("id",p.id);if(error)alert(error.message);else loadAll()})}
-function renderTables(c){c.innerHTML=`<div class="panel"><h2>Mesas</h2><div class="grid">${tables.map(t=>`<div class="panel"><h3>Mesa ${t.table_number}</h3><span class="pill">${t.is_occupied?"Ocupada":"Libre"}</span>${t.is_occupied?`<p><button class="danger" data-free="${t.id}">Liberar mesa</button></p>`:""}</div>`).join("")}</div></div>`;c.querySelectorAll("[data-free]").forEach(b=>b.onclick=async()=>{if(confirm("¿Liberar esta mesa?")){const {error}=await db.from("cafe_tables").update({is_occupied:false}).eq("id",Number(b.dataset.free));if(error)alert(error.message);else loadAll()}})}
-function renderStats(c){const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());const today=orders.filter(o=>new Date(o.created_at)>=start&&o.payment_status==="paid");const count={};today.forEach(o=>{});c.innerHTML=`<div class="grid"><div class="panel">Pedidos de hoy<div class="metric">${today.length}</div></div><div class="panel">Facturación de hoy<div clatity}));
- const {error:ie}=await db.from("order_items").insert(rows);
- if(ie){say("newMsg","El pedido se creó, pero falló el detalle: "+ie.message);$("saveOrder").disabled=false;return}
- if(table)await db.from("cafe_tables").update({is_occupied:true}).eq("id",table.id);
- for(const x of cart){const p=products.find(z=>z.id===x.id);await db.from("products").update({stock_quantity:Math.max(0,Number(p.stock_quantity)-x.quantity)}).eq("id",x.id)}
- say("newMsg","Pedido guardado.");cart=[];await loadAll();
-}
-async function getItems(orderId){const {data}=await db.from("order_items").select("*").eq("order_id",orderId);return data||[]}
-function renderPrep(c){const pending=orders.filter(o=>o.source==="qr"&&o.status!=="ready"&&o.status!=="paid");c.innerHTML=`<div class="panel"><h2>Por preparar · pedidos QR</h2>${pending.map(o=>`<div class="item"><strong>Pedido #${o.order_number||o.id}</strong> · ${o.table_id?"Mesa":"Para llevar"}<div>${money(o.total)}</div><div id="items${o.id}" class="small">Cargando productos…</div><label>Medio de pago</label><select id="pay${o.id}"><option>Efectivo</option><option>Mercado Pago</option></select><button data-ready="${o.id}">Marcar como listo y enviar al historial</button></div>`).join("")||"No hay pedidos QR pendientes."}</div>`;pending.forEach(async o=>{$("items"+o.id).textContent=(await getItems(o.id)).map(i=>`${i.quantity} × ${i.product_name}`).join(", ");c.querySelector(`[data-ready="${o.id}"]`).onclick=async()=>{const {error}=await db.from("orders").update({status:"paid",payment_status:"paid",payment_method:$("pay"+o.id).value,updated_at:new Date().toISOString()}).eq("id",o.id);if(error)alert(error.message);else loadAll()}})}
-async function renderHistory(c){c.innerHTML=`<div class="panel"><h2>Historial</h2><div class="row"><input id="histSearch" placeholder="Buscar número de pedido"><select id="histFilter"><option value="">Todos</option><option value="qr">QR</option><option value="barra">Barra</option></select></div><div id="historyList"></div></div>`;function draw(){const q=$("histSearch").value.toLowerCase(),f=$("histFilter").value;const list=orders.filter(o=>(!f||o.source===f)&&(!q||String(o.order_number||o.id).includes(q)));$("historyList").innerHTML=list.map(o=>`<div class="item"><strong>Pedido #${o.order_number||o.id}</strong> <span class="pill">${esc(o.source||"barra")}</span><div>${o.order_type==="takeaway"?"Para llevar":(o.table_id?"Mesa "+(tables.find(t=>t.id===o.table_id)?.table_number||""):"Sin mesa")} · ${money(o.total)}</div><div class="small">${new Date(o.created_at).toLocaleString("es-AR")} · ${esc(o.payment_method||"Sin pago")} · ${esc(o.status||"")}</div><div id="hi${o.id}" class="small"></div></div>`).join("")||"No hay pedidos.";list.forEach(async o=>{$("hi"+o.id).textContent=(await getItems(o.id)).map(i=>`${i.quantity} × ${i.product_name}`).join(", ")})}$("histSearch").oninput=draw;$("histFilter").onchange=draw;draw()}
-function renderCash(c){const today=new Date().toLocaleDateString("en-CA");const day=orders.filter(o=>o.payment_status==="paid"&&o.created_at?.slice(0,10)===today);const cash=day.filter(o=>o.payment_method==="Efectivo").reduce((s,o)=>s+Number(o.total),0),mp=day.filter(o=>o.payment_method==="Mercado Pago").reduce((s,o)=>s+Number(o.total),0);c.innerHTML=`<div class="grid"><div class="panel">Efectivo<div class="metric">${money(cash)}</div></div><div class="panel">Mercado Pago<div class="metric">${money(mp)}</div></div><div class="panel">Total del día<div class="metric">${money(cash+mp)}</div></div></div><div class="panel"><h2>Movimientos de hoy</h2>${day.map(o=>`<div class="item">Pedido #${o.order_number||o.id} · ${esc(o.payment_method)} · ${money(o.total)}</div>`).join("")||"Todavía no hay ventas pagadas hoy."}</div>`}
-function renderProducts(c){c.innerHTML=`<div class="panel"><h2>Productos</h2><div class="row"><div><label>Nombre</label><input id="pn" placeholder="Nombre del producto"></div><div><label>Categoría</label><select id="pc">${["Cafés","Bebidas","Comida","Pastelería","Otros"].map(x=>`<option>${x}</option>`).join("")}</select></div></div><div class="row"><div><label>Precio</label><input id="pp" type="number" min="0" placeholder="Precio"></div><div><label>Stock</label><input id="ps" type="number" min="0" value="10"></div></div><button id="addProduct">Agregar producto</button><div id="productMsg" class="msg"></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div id="productList">${products.map(p=>`<div class="item"><strong>${esc(p.name)}</strong> · ${money(p.price)} · Stock: ${p.stock_quantity} <span class="pill">${p.is_available?"Disponible":"Agotado"}</span><div class="row"><button class="secondary" data-edit="${p.id}">Editar</button><button class="secondary" data-stock="${p.id}">Cambiar stock</button></div></div>`).join("")}</div></div>`;$("addProduct").onclick=async()=>{const name=$("pn").value.trim(),price=Number($("pp").value),stock=Number($("ps").value);if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0){say("productMsg","Completá nombre, precio y stock correctamente.");return}const {error}=await db.from("products").insert({name,category:$("pc").value,price,stock_quantity:stock,is_available:stock>0});say("productMsg",error?"Error: "+error.message:"Producto agregado.");if(!error)loadAll()};c.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===Number(b.dataset.edit));const name=prompt("Nombre:",p.name);if(name===null)return;const price=prompt("Precio:",p.price);if(price===null)return;const {error}=await db.from("products").update({name,price:Number(price),updated_at:new Date().toISOString()}).eq("id",p.id);if(error)alert(error.message);else loadAll()});c.querySelectorAll("[data-stock]").forEach(b=>b.onclick=async()=>{const p=products.find(x=>x.id===Number(b.dataset.stock));const stock=prompt("Nuevo stock:",p.stock_quantity);if(stock===null)return;const {error}=await db.from("products").update({stock_quantity:Number(stock),updated_at:new Date().toISOString()}).eq("id",p.id);if(error)alert(error.message);else loadAll()})}
-function renderTables(c){c.innerHTML=`<div class="panel"><h2>Mesas</h2><div class="grid">${tables.map(t=>`<div class="panel"><h3>Mesa ${t.table_number}</h3><span class="pill">${t.is_occupied?"Ocupada":"Libre"}</span>${t.is_occupied?`<p><button class="danger" data-free="${t.id}">Liberar mesa</button></p>`:""}</div>`).join("")}</div></div>`;c.querySelectorAll("[data-free]").forEach(b=>b.onclick=async()=>{if(confirm("¿Liberar esta mesa?")){const {error}=await db.from("cafe_tables").update({is_occupied:false}).eq("id",Number(b.dataset.free));if(error)alert(error.message);else loadAll()}})}
-function renderStats(c){const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());const today=orders.filter(o=>new Date(o.created_at)>=start&&o.payment_status==="paid");const count={};today.forEach(o=>{});c.innerHTML=`<div class="grid"><div class="panel">Pedidos de hoy<div class="metric">${today.length}</div></div><div class="panel">Facturación de hoy<div class="metric">${money(today.reduce((s,o)=>s+Number(o.total),0))}</div></div><div class="panel">Pedidos QR<div class="metric">${today.filter(o=>o.source==="qr").length}</div></div><div class="panel">Pedidos de barra<div class="metric">${today.filter(o=>o.source!=="qr").length}</div></div></div><div class="panel"><h2>Productos más pedidos · hoy</h2><div id="topProducts">Calculando…</div></div>`;Promise.all(today.map(o=>getItems(o.id))).then(all=>{all.flat().forEach(i=>count[i.product_name]=(count[i.product_name]||0)+Number(i.quantity));$("topProducts").innerHTML=Object.entries(count).sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<div class="item">${esc(n)} <strong>· ${q}</strong></div>`).join("")||"Todavía no hay productos vendidos hoy."})}
-</script>
-</body></html>
+function renderTables(c){c.innerHTML=`<div class="panel"><h2>Mesas</h2><div

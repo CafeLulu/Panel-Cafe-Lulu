@@ -33,7 +33,8 @@ nav{display:flex;gap:8px;overflow:auto;padding:12px 0}nav button{white-space:now
   <h2>Ingresar al panel</h2>
   <label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="username" placeholder="tu correo">
   <label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña">
-  <button id="loginBtn" type="button" onclick="window.login()" style="width:100%">Ingresar</button><div id="loginMsg" class="msg"></div>
+  <button id="loginBtn" type="button" style="width:100%">Ingresar</button>
+<div id="loginMsg" class="msg"></div>
 </div>
 <main id="app" class="wrap hidden">
   <div id="sectionNav" class="section-nav hidden">
@@ -82,7 +83,6 @@ async function login(){
   $("loginBtn").disabled=false;
  }
 }
-window.login=login;
 $("loginBtn").addEventListener("click",login);
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 $("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();showLogin()});

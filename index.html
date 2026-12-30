@@ -1,0 +1,418 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Café Lulú | Panel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#151515;--panel:#202020;--orange:#f28a27;--muted:#aaa;--line:#353535}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font-family:Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;background:var(--orange);color:#171717;font-weight:bold}
+button.secondary{background:#393939;color:white}
+button.danger{background:#9e3434;color:white}
+input,select,textarea{background:#292929;color:white;border:1px solid #444;border-radius:8px;padding:11px;width:100%;margin:5px 0 12px}
+.login{max-width:390px;margin:12vh auto;padding:25px;background:var(--panel);border-radius:16px}
+.login h1{color:var(--orange)}
+header{padding:17px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h2{margin:0;color:var(--orange)}
+nav{display:flex;gap:7px;padding:12px;overflow-x:auto;background:#1c1c1c}
+nav button{white-space:nowrap;background:#303030;color:#fff}
+nav button.active{background:var(--orange);color:#171717}
+main{padding:18px;max-width:1100px;margin:auto}
+h2.section{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:12px}
+.card h3{margin-top:0}
+.muted{color:var(--muted);font-size:13px}
+.big{font-size:26px;font-weight:bold;color:var(--orange)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+hr{border:0;border-top:1px solid var(--line);margin:15px 0}
+.hidden{display:none!important}
+label{font-size:13px;color:#ccc}
+.notice{padding:12px;background:#30281f;border-radius:8px;color:#ffc27e;margin:12px 0}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+.small{font-size:12px}
+@media(max-width:550px){header{align-items:flex-start}main{padding:12px}nav{padding:8px}}
+</style>
+</head>
+<body>
+
+<div id="login" class="login">
+<h1>☕ Café Lulú</h1>
+<p>Panel de administración</p>
+<label>Correo electrónico</label>
+<input id="email" type="email" placeholder="Tu correo">
+<label>Contraseña</label>
+<input id="password" type="password" placeholder="Tu contraseña">
+<button onclick="login()">Ingresar al panel</button>
+<p id="loginMsg" class="muted"></p>
+</div>
+
+<div id="app" class="hidden">
+<header>
+<h2>☕ Café Lulú</h2>
+<button class="secondary" onclick="logout()">Salir</button>
+</header>
+<nav id="nav">
+<button class="active" onclick="show('nuevo',this)">Nuevo pedido</button>
+<button onclick="show('preparar',this)">Por preparar</button>
+<button onclick="show('historial',this)">Historial</button>
+<button onclick="show('caja',this)">Caja</button>
+<button onclick="show('productos',this)">Productos</button>
+<button onclick="show('mesas',this)">Mesas</button>
+<button onclick="show('estadisticas',this)">Estadísticas</button>
+</nav>
+<main>
+<section id="nuevo">
+<h2 class="section">Nuevo pedido</h2>
+<div class="card">
+<label>Tipo de pedido</label>
+<select id="tipoPedido" onchange="toggleMesa()">
+<option value="dine_in">Para consumir en el local</option>
+<option value="takeaway">Para llevar</option>
+</select>
+<div id="mesaField">
+<label>Mesa</label>
+<select id="mesaPedido"></select>
+</div>
+<label>Medio de pago</label>
+<select id="pagoNuevo">
+<option value="Efectivo">Efectivo</option>
+<option value="Mercado Pago">Mercado Pago</option>
+</select>
+</div>
+<div class="card">
+<h3>Productos</h3>
+<input id="buscarProducto" placeholder="Buscar producto..." oninput="renderCatalog()">
+<div id="catalogo"></div>
+</div>
+<div class="card">
+<h3>Pedido actual</h3>
+<div id="carrito"></div>
+<hr>
+<div class="row"><strong>Total</strong><span class="big" id="totalCarrito">$0</span></div>
+<button onclick="confirmarPedido()">Confirmar pedido</button>
+<p id="pedidoMsg" class="muted"></p>
+</div>
+</section>
+
+<section id="preparar" class="hidden">
+<h2 class="section">Por preparar</h2>
+<div id="listaPreparar"></div>
+</section>
+
+<section id="historial" class="hidden">
+<h2 class="section">Historial de pedidos</h2>
+<input id="buscarHistorial" placeholder="Buscar pedido..." oninput="renderHistory()">
+<select id="filtroHistorial" onchange="renderHistory()">
+<option value="">Todos los pedidos</option>
+<option value="qr">QR</option>
+<option value="bar">Barra</option>
+</select>
+<div id="listaHistorial"></div>
+</section>
+
+<section id="caja" class="hidden">
+<h2 class="section">Caja</h2>
+<div class="grid">
+<div class="card"><div class="muted">Efectivo de hoy</div><div class="big" id="cajaEfectivo">$0</div></div>
+<div class="card"><div class="muted">Mercado Pago de hoy</div><div class="big" id="cajaMP">$0</div></div>
+<div class="card"><div class="muted">Total del día</div><div class="big" id="cajaTotal">$0</div></div>
+</div>
+<div class="card">
+<h3>Movimientos del día</h3>
+<div id="movimientos"></div>
+<hr>
+<button onclick="cerrarCaja()">Cerrar día y guardar resumen</button>
+<p id="cierreMsg" class="muted"></p>
+</div>
+<div class="card">
+<h3>Cierres anteriores</h3>
+<div id="cierres"></div>
+</div>
+</section>
+
+<section id="productos" class="hidden">
+<h2 class="section">Productos</h2>
+<div class="card">
+<h3 id="formProductoTitulo">Agregar producto</h3>
+<input type="hidden" id="productoId">
+<label>Nombre</label><input id="productoNombre" placeholder="Nombre del producto">
+<label>Categoría</label>
+<select id="productoCategoria">
+<option>Cafés</option><option>Bebidas</option><option>Comida</option><option>Pastelería</option><option>Otros</option>
+</select>
+<label>Descripción</label><input id="productoDescripcion">
+<label>Precio</label><input id="productoPrecio" type="number" min="0">
+<label>Stock disponible</label><input id="productoStock" type="number" min="0" value="10">
+<div class="actions">
+<button onclick="guardarProducto()">Guardar producto</button>
+<button class="secondary" onclick="limpiarProducto()">Cancelar</button>
+</div>
+<p id="productoMsg" class="muted"></p>
+</div>
+<div id="listaProductos"></div>
+</section>
+
+<section id="mesas" class="hidden">
+<h2 class="section">Mesas</h2>
+<div id="listaMesas" class="grid"></div>
+</section>
+
+<section id="estadisticas" class="hidden">
+<h2 class="section">Estadísticas</h2>
+<div class="card">
+<label>Período</label>
+<select id="periodoStats" onchange="renderStats()">
+<option value="today">Hoy</option>
+<option value="week">Esta semana</option>
+<option value="month">Este mes</option>
+</select>
+<div class="grid">
+<div><div class="muted">Facturación</div><div class="big" id="statsTotal">$0</div></div>
+<div><div class="muted">Pedidos</div><div class="big" id="statsPedidos">0</div></div>
+<div><div class="muted">Productos vendidos</div><div class="big" id="statsUnidades">0</div></div>
+</div>
+</div>
+<div class="grid">
+<div class="card"><h3>Origen de pedidos</h3><div id="statsOrigen"></div></div>
+<div class="card"><h3>Productos más pedidos</h3><div id="statsProductos"></div></div>
+</div>
+</section>
+</main>
+</div>
+
+<script>
+const SUPABASE_URL="https://ffuwcmrbmxbpychmmmnh.supabase.co";
+const SUPABASE_KEY="sb_publishable_TeWwf0JHPkf_IHUyKbzAKw_wooF4HJp";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let products=[],tables=[],orders=[],items=[],cart={};
+let currentUser=null;
+
+const money=n=>"$"+Number(n||0).toLocaleString("es-AR");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>new Date().toLocaleDateString("en-CA");
+const dateOf=o=>new Date(o.created_at).toLocaleDateString("en-CA");
+
+async function login(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("loginMsg");
+ msg.textContent="Ingresando...";
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){msg.textContent="No se pudo ingresar: "+error.message;return;}
+ currentUser=data.user;
+ await startApp();
+}
+async function logout(){await db.auth.signOut();location.reload();}
+async function startApp(){
+ document.getElementById("login").classList.add("hidden");
+ document.getElementById("app").classList.remove("hidden");
+ await loadAll();
+}
+async function loadAll(){
+ const results=await Promise.all([
+ db.from("products").select("*").order("name"),
+ db.from("cafe_tables").select("*").order("table_number"),
+ db.from("orders").select("*").order("created_at",{ascending:false}),
+ db.from("order_items").select("*").order("created_at",{ascending:false})
+ ]);
+ for(let i=0;i<results.length;i++){
+  if(results[i].error){alert("Error cargando datos: "+results[i].error.message);return;}
+ }
+ products=results[0].data||[];
+ tables=results[1].data||[];
+ orders=results[2].data||[];
+ items=results[3].data||[];
+ renderAll();
+}
+function renderAll(){
+ renderCatalog();renderCart();renderProducts();renderTables();
+ renderPreparing();renderHistory();renderCash();renderStats();
+}
+function show(id,btn){
+ document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+ document.getElementById(id).classList.remove("hidden");
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ btn.classList.add("active");renderAll();
+}
+function toggleMesa(){document.getElementById("mesaField").style.display=document.getElementById("tipoPedido").value==="dine_in"?"block":"none";}
+function renderCatalog(){
+ const q=document.getElementById("buscarProducto").value.toLowerCase();
+ const list=products.filter(p=>p.name.toLowerCase().includes(q));
+ document.getElementById("catalogo").innerHTML=list.map(p=>`
+ <div class="row" style="padding:9px 0;border-bottom:1px solid #383838">
+ <div><b>${esc(p.name)}</b><div class="muted">${esc(p.category)} · ${money(p.price)}</div></div>
+ ${p.is_available&&p.stock_quantity>0?`<button onclick="addCart(${p.id})">Agregar</button>`:'<span class="muted">AGOTADO</span>'}
+ </div>`).join("")||"No hay productos.";
+}
+function addCart(id){cart[id]=(cart[id]||0)+1;renderCart();}
+function changeCart(id,delta){cart[id]=(cart[id]||0)+delta;if(cart[id]<=0)delete cart[id];renderCart();}
+function renderCart(){
+ const entries=Object.entries(cart);
+ let total=0;
+ document.getElementById("carrito").innerHTML=entries.map(([id,qty])=>{
+  const p=products.find(x=>x.id==id);if(!p)return "";
+  const sub=p.price*qty;total+=sub;
+  return `<div class="row"><span>${esc(p.name)} × ${qty}</span><span>${money(sub)}</span><div class="actions"><button class="secondary" onclick="changeCart(${id},-1)">−</button><button class="secondary" onclick="changeCart(${id},1)">+</button></div></div>`;
+ }).join("")||'<p class="muted">Todavía no agregaste productos.</p>';
+ document.getElementById("totalCarrito").textContent=money(total);
+}
+async function confirmarPedido(){
+ const msg=document.getElementById("pedidoMsg");
+ const entries=Object.entries(cart);
+ if(!entries.length){msg.textContent="Agregá algún producto primero.";return;}
+ const type=document.getElementById("tipoPedido").value;
+ const table=type==="dine_in"?tables.find(t=>t.table_number==document.getElementById("mesaPedido").value):null;
+ if(type==="dine_in"&&!table){msg.textContent="Seleccioná una mesa.";return;}
+ let total=0;
+ for(const [id,qty] of entries){
+  const p=products.find(x=>x.id==id);
+  if(!p||!p.is_available||p.stock_quantity<qty){msg.textContent="Stock insuficiente para "+(p?.name||"un producto");return;}
+  total+=p.price*qty;
+ }
+ msg.textContent="Guardando pedido...";
+ const {data:order,error}=await db.from("orders").insert({
+  source:"bar",order_type:type,table_id:table?.id||null,
+  status:"ready",payment_method:document.getElementById("pagoNuevo").value,
+  payment_status:"paid",total
+ }).select().single();
+ if(error){msg.textContent="Error: "+error.message;return;}
+ const rows=entries.map(([id,qty])=>{
+  const p=products.find(x=>x.id==id);
+  return {order_id:order.id,product_id:p.id,product_name:p.name,quantity:qty,unit_price:p.price,subtotal:p.price*qty};
+ });
+ const {error:itemError}=await db.from("order_items").insert(rows);
+ if(itemError){msg.textContent="El pedido se creó, pero falló el detalle: "+itemError.message;return;}
+ for(const [id,qty] of entries){
+  const p=products.find(x=>x.id==id);
+  await db.from("products").update({stock_quantity:Math.max(0,p.stock_quantity-qty)}).eq("id",id);
+ }
+ if(table)await db.from("cafe_tables").update({is_occupied:true}).eq("id",table.id);
+ cart={};msg.textContent="¡Pedido registrado!";
+ await loadAll();
+}
+function renderProducts(){
+ document.getElementById("listaProductos").innerHTML=products.map(p=>`
+ <div class="card"><div class="row"><div><b>${esc(p.name)}</b><div class="muted">${esc(p.category)} · ${money(p.price)}</div>
+ <div class="muted">Stock: ${p.stock_quantity} · ${p.is_available?"Disponible":"Agotado"}</div></div>
+ <div class="actions"><button class="secondary" onclick="editProduct(${p.id})">Editar</button>
+ <button class="danger" onclick="deleteProduct(${p.id})">Eliminar</button></div></div></div>`).join("");
+}
+function editProduct(id){
+ const p=products.find(x=>x.id==id);if(!p)return;
+ document.getElementById("productoId").value=p.id;
+ document.getElementById("productoNombre").value=p.name;
+ document.getElementById("productoCategoria").value=p.category;
+ document.getElementById("productoDescripcion").value=p.description||"";
+ document.getElementById("productoPrecio").value=p.price;
+ document.getElementById("productoStock").value=p.stock_quantity;
+ document.getElementById("formProductoTitulo").textContent="Editar producto";
+ window.scrollTo(0,0);
+}
+function limpiarProducto(){
+ ["productoId","productoNombre","productoDescripcion","productoPrecio"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("productoStock").value=10;
+ document.getElementById("formProductoTitulo").textContent="Agregar producto";
+}
+async function guardarProducto(){
+ const id=document.getElementById("productoId").value;
+ const name=document.getElementById("productoNombre").value.trim();
+ const category=document.getElementById("productoCategoria").value;
+ const price=Number(document.getElementById("productoPrecio").value);
+ const stock=Math.max(0,Number(document.getElementById("productoStock").value));
+ const description=document.getElementById("productoDescripcion").value.trim();
+ const msg=document.getElementById("productoMsg");
+ if(!name||price<0||!Number.isFinite(price)){msg.textContent="Completá nombre y precio correctamente.";return;}
+ const payload={name,category,price,stock_quantity:stock,is_available:stock>0,description};
+ const result=id?await db.from("products").update(payload).eq("id",id):await db.from("products").insert(payload);
+ if(result.error){msg.textContent="Error: "+result.error.message;return;}
+ limpiarProducto();msg.textContent="Producto guardado.";await loadAll();
+}
+async function deleteProduct(id){
+ if(!confirm("¿Eliminar este producto?"))return;
+ const {error}=await db.from("products").delete().eq("id",id);
+ if(error){alert("No se pudo eliminar: "+error.message);return;}
+ await loadAll();
+}
+function renderTables(){
+ document.getElementById("mesaPedido").innerHTML=tables.map(t=>`<option value="${t.id}">Mesa ${t.table_number}</option>`).join("");
+ document.getElementById("listaMesas").innerHTML=tables.map(t=>{
+  const related=orders.filter(o=>o.table_id===t.id&&o.payment_status==="paid");
+  const total=related.reduce((a,o)=>a+Number(o.total),0);
+  return `<div class="card"><h3>Mesa ${t.table_number}</h3><div class="big">${t.is_occupied?"Ocupada":"Libre"}</div>
+  <div class="muted">Consumo registrado: ${money(total)}</div>
+  ${t.is_occupied?`<button class="secondary" onclick="releaseTable(${t.id})">Liberar mesa</button>`:""}</div>`;
+ }).join("");
+}
+async function releaseTable(id){
+ if(!confirm("¿Liberar esta mesa?"))return;
+ const {error}=await db.from("cafe_tables").update({is_occupied:false}).eq("id",id);
+ if(error)alert(error.message);else await loadAll();
+}
+function renderPreparing(){
+ const pending=orders.filter(o=>o.source==="qr"&&o.status==="pending");
+ document.getElementById("listaPreparar").innerHTML=pending.map(o=>{
+  const lines=items.filter(i=>i.order_id===o.id);
+  const t=tables.find(t=>t.id===o.table_id);
+  return `<div class="card"><h3>Pedido #${o.order_number||o.id} · Mesa ${t?.table_number||"—"}</h3>
+  ${lines.map(i=>`<div>${i.quantity} × ${esc(i.product_name)}</div>`).join("")}
+  <p><b>${money(o.total)}</b></p>
+  <label>Medio de pago</label>
+  <select id="pay-${o.id}"><option>Efectivo</option><option>Mercado Pago</option></select>
+  <button onclick="readyOrder(${o.id})">Marcar como listo y enviar al historial</button></div>`;
+ }).join("")||'<p class="muted">No hay pedidos QR pendientes.</p>';
+}
+async function readyOrder(id){
+ const method=document.getElementById("pay-"+id).value;
+ const {error}=await db.from("orders").update({status:"ready",payment_method:method,payment_status:"paid"}).eq("id",id);
+ if(error){alert(error.message);return;}
+ const o=orders.find(x=>x.id===id);
+ if(o?.table_id)await db.from("cafe_tables").update({is_occupied:true}).eq("id",o.table_id);
+ await loadAll();
+}
+function renderHistory(){
+ const q=document.getElementById("buscarHistorial").value.toLowerCase();
+ const filter=document.getElementById("filtroHistorial").value;
+ const list=orders.filter(o=>(!filter||o.source===filter)&&
+  (`${o.id} ${o.order_number||""} ${o.source}`.toLowerCase().includes(q)));
+ document.getElementById("listaHistorial").innerHTML=list.map(o=>{
+  const lines=items.filter(i=>i.order_id===o.id);
+  const t=tables.find(t=>t.id===o.table_id);
+  return `<div class="card"><div class="row"><b>Pedido #${o.order_number||o.id}</b><b>${money(o.total)}</b></div>
+  <div class="muted">${o.source==="qr"?"QR":"Barra"} · ${o.order_type==="takeaway"?"Para llevar":t?"Mesa "+t.table_number:"Local"} · ${new Date(o.created_at).toLocaleString("es-AR")}</div>
+  <div>${lines.map(i=>`${i.quantity} × ${esc(i.product_name)}`).join("<br>")}</div>
+  <hr><div class="muted">${esc(o.payment_method||"Sin pago indicado")} · ${esc(o.payment_status||"")}</div></div>`;
+ }).join("")||'<p class="muted">No hay pedidos.</p>';
+}
+function dayOrders(){return orders.filter(o=>o.payment_status==="paid"&&dateOf(o)===today());}
+function renderCash(){
+ const list=dayOrders();
+ const ef=list.filter(o=>o.payment_method==="Efectivo").reduce((a,o)=>a+Number(o.total),0);
+ const mp=list.filter(o=>o.payment_method==="Mercado Pago").reduce((a,o)=>a+Number(o.total),0);
+ document.getElementById("cajaEfectivo").textContent=money(ef);
+ document.getElementById("cajaMP").textContent=money(mp);
+ document.getElementById("cajaTotal").textContent=money(ef+mp);
+ document.getElementById("movimientos").innerHTML=list.map(o=>`<div class="row"><span>Pedido #${o.order_number||o.id} · ${esc(o.payment_method)}</span><b>${money(o.total)}</b></div>`).join("")||"Sin movimientos.";
+ const saved=JSON.parse(localStorage.getItem("cafeLuluClosings")||"[]");
+ document.getElementById("cierres").innerHTML=saved.map(c=>`<div class="row"><span>${esc(c.date)}</span><b>${money(c.total)}</b></div>`).join("")||"Todavía no hay cierres guardados en este dispositivo.";
+}
+function cerrarCaja(){
+ const list=dayOrders();
+ const total=list.reduce((a,o)=>a+Number(o.total),0);
+ const saved=JSON.parse(localStorage.getItem("cafeLuluClosings")||"[]");
+ if(saved.some(c=>c.date===today())){alert("Ya guardaste un cierre para hoy.");return;}
+ saved.unshift({date:today(),total,orders:list.length});
+ localStorage.setItem("cafeLuluClosings",JSON.stringify(saved));
+ document.getElementById("cierreMsg").textContent="Resumen guardado en este dispositivo.";
+ renderCash();
+}
+function renderStats(){
+ const period=document.getElemen
